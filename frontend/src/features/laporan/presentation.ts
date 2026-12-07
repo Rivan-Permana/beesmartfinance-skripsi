@@ -5,7 +5,7 @@ export const REPORTS = [
   { id: "neraca", title: "Neraca saldo", description: "Saldo awal bertanggal dan mutasi jurnal tercatat hingga akhir tahun." },
   { id: "lr", title: "Laba rugi", description: "Pendapatan dan beban pada tahun yang diterapkan, termasuk saldo awal bertanggal yang relevan." },
   { id: "pk", title: "Posisi keuangan", description: "Rincian aset, liabilitas, dan ekuitas hingga akhir tahun." },
-  { id: "ra", title: "Realisasi anggaran", description: "Pagu gabungan per akun dan tahun anggaran dibandingkan dengan realisasi jurnal tercatat pada tahun kalender yang sama." },
+  { id: "ra", title: "Realisasi anggaran", description: "Pagu per akun dibandingkan dengan realisasi jurnal tercatat pada masa berlakunya." },
   { id: "bb", title: "Buku besar", description: "Mutasi satu akun per bulan, termasuk saldo awal periode." },
 ] as const
 export type ReportKind = typeof REPORTS[number]["id"]

@@ -1,7 +1,6 @@
 """Laporan keuangan & dashboard (read-only).
 
-Mengambil dari view SQL (v_neraca_saldo, v_realisasi_anggaran,
-v_dataset_prediksi_kas) yang sudah memfilter jurnal POSTED.
+Mengambil dari jurnal POSTED, sebagian lewat view SQL (v_neraca_saldo, v_realisasi_anggaran).
 """
 
 from datetime import date
@@ -19,8 +18,13 @@ from rest_framework.views import APIView
 
 from accounts.permissions import BUDGET_PLANNER, FINANCE, PRINCIPAL, IsFinanceOrPrincipal, IsPrincipal, role_permission
 
-from .kas import is_akun_kas
-from .models import AuditLog, MsPeriodeAkuntansi, TrAnggaran
+from .kas import akun_kas_q, is_akun_kas
+from .models import AuditLog, MsCoa, MsPeriodeAkuntansi, TrAnggaran
+
+# Jurnal penutup menolkan akun 4 dan 5, jadi laporan kinerja (laba rugi, realisasi) harus mengabaikannya
+# beserta pembaliknya. Saldo kumulatif (neraca) tetap memuatnya.
+_BUKAN_PENUTUP = """j.tipe_sumber IS DISTINCT FROM 'CLOSING' AND NOT EXISTS (
+    SELECT 1 FROM tr_jurnal asal WHERE asal.id = j.reversal_of_id AND asal.tipe_sumber = 'CLOSING')"""
 
 
 def _rows(sql, params=None):
@@ -42,8 +46,8 @@ def _saldo_tahun(tahun, bulan=None, kumulatif=False, dengan_saldo_awal=True):
 
 
 def _saldo_range(awal, akhir, kumulatif=False, dengan_saldo_awal=True):
-    """Seperti _saldo_tahun untuk rentang tanggal [awal, akhir)."""
-    mutasi_mulai = "" if kumulatif else " AND j.tanggal >= %s"
+    """Seperti _saldo_tahun untuk rentang tanggal [awal, akhir). Mutasi periode tanpa jurnal penutup."""
+    mutasi_mulai = "" if kumulatif else f" AND j.tanggal >= %s AND {_BUKAN_PENUTUP}"
     opening_mulai = "" if kumulatif else " AND c.tanggal_saldo_awal >= %s"
     params: list = [akhir]
     if not kumulatif:
@@ -176,7 +180,7 @@ class LabaRugiView(APIView):
             period = _parse_period_params(request)
             data = _saldo_range(period["awal"], period["akhir"])
         else:
-            data = _rows("SELECT * FROM v_neraca_saldo ORDER BY kode_akun")
+            data = _saldo_range(date.min, date.max)
         pendapatan = [r for r in data if str(r["kode_akun"]).startswith("4")]
         beban = [r for r in data if str(r["kode_akun"]).startswith("5")]
         total_pendapatan = sum((r["saldo_akhir"] for r in pendapatan), Decimal(0))
@@ -239,12 +243,12 @@ def anggaran_bulanan(periode):
         tahun, bulan = (tahun + 1, 1) if bulan == 12 else (tahun, bulan + 1)
     realisasi = {}
     for r in _rows(
-        """
+        f"""
         SELECT d.kode_akun, EXTRACT(year FROM j.tanggal)::int AS tahun, EXTRACT(month FROM j.tanggal)::int AS bulan,
                SUM(d.debit - d.kredit) AS nilai
         FROM tr_jurnal_detail d JOIN tr_jurnal j ON j.id = d.jurnal_id
         WHERE j.status = 'POSTED' AND NOT j.is_deleted AND d.kode_akun LIKE '5%%'
-          AND j.tanggal BETWEEN %s AND %s
+          AND j.tanggal BETWEEN %s AND %s AND {_BUKAN_PENUTUP}
         GROUP BY 1, 2, 3
         """, [periode.tgl_mulai, periode.tgl_selesai],
     ):
@@ -334,8 +338,6 @@ class BukuBesarView(APIView):
             params.append(int(bulan))
         sql += " ORDER BY j.tanggal, j.no_bukti"
         rows = _rows(sql, params)
-        from .models import MsCoa
-
         akun = MsCoa.objects.filter(pk=kode_akun).first()
         if akun:
             mulai = date(int(tahun), int(bulan) if bulan else 1, 1) if tahun else akun.tanggal_saldo_awal
@@ -526,26 +528,37 @@ class DashboardRingkasanView(APIView):
         })
 
 
+def _arus_kas(awal, akhir):
+    """Kas masuk dan keluar per bulan; dihitung netto per jurnal agar pindah dana antarkas tidak ikut."""
+    kas = list(MsCoa.objects.filter(akun_kas_q()).values_list("kode_akun", flat=True))
+    return _rows(
+        """
+        WITH netto AS (
+          SELECT j.id, j.tanggal, SUM(d.debit - d.kredit) AS nilai
+          FROM tr_jurnal j JOIN tr_jurnal_detail d ON d.jurnal_id = j.id
+          WHERE j.status = 'POSTED' AND NOT j.is_deleted
+            AND d.kode_akun = ANY(%s) AND j.tanggal >= %s AND j.tanggal < %s
+          GROUP BY j.id, j.tanggal
+        )
+        SELECT TO_CHAR(tanggal, 'YYYY-MM') AS periode,
+          EXTRACT(YEAR FROM tanggal)::int AS tahun, EXTRACT(MONTH FROM tanggal)::int AS bulan,
+          SUM(GREATEST(nilai, 0)) AS arus_kas_masuk, SUM(GREATEST(-nilai, 0)) AS arus_kas_keluar,
+          SUM(nilai) AS net_cash_flow_bulanan
+        FROM netto WHERE nilai <> 0 GROUP BY 1, 2, 3 ORDER BY 1
+        """,
+        [kas, awal, akhir],
+    )
+
+
 @extend_schema(responses=OpenApiTypes.OBJECT)
 class PrediksiKasView(APIView):
     permission_classes = [IsFinanceOrPrincipal]
 
     def get(self, request):
-        if request.query_params.get("periode"):
+        if request.query_params.get("periode") or request.query_params.get("tahun"):
             period = _parse_period_params(request)
-            pairs = _bulan_dalam_rentang(period["awal"], period["akhir"])
-            return Response(_rows(
-                "SELECT * FROM v_dataset_prediksi_kas WHERE tahun * 100 + bulan BETWEEN %s AND %s "
-                "ORDER BY tahun, bulan",
-                [pairs[0][0] * 100 + pairs[0][1], pairs[-1][0] * 100 + pairs[-1][1]],
-            ))
-        tahun = request.query_params.get("tahun")
-        if tahun:
-            return Response(_rows(
-                "SELECT * FROM v_dataset_prediksi_kas WHERE tahun = %s ORDER BY bulan",
-                [int(tahun)],
-            ))
-        return Response(_rows("SELECT * FROM v_dataset_prediksi_kas"))
+            return Response(_arus_kas(period["awal"], period["akhir"]))
+        return Response(_arus_kas(date.min, date.max))
 
 
 @extend_schema(responses=OpenApiTypes.OBJECT)
@@ -558,7 +571,7 @@ class LabaRugiBulananView(APIView):
         if request.query_params.get("periode"):
             period = _parse_period_params(request)
             rows = _rows(
-                """
+                f"""
                 SELECT
                   EXTRACT(YEAR FROM j.tanggal)::int AS tahun,
                   EXTRACT(MONTH FROM j.tanggal)::int AS bulan,
@@ -569,7 +582,7 @@ class LabaRugiBulananView(APIView):
                 JOIN tr_jurnal j ON j.id = d.jurnal_id
                 JOIN ms_coa c ON c.kode_akun = d.kode_akun
                 WHERE j.status = 'POSTED' AND NOT j.is_deleted
-                  AND j.tanggal >= %s AND j.tanggal < %s
+                  AND j.tanggal >= %s AND j.tanggal < %s AND {_BUKAN_PENUTUP}
                   AND substring(c.kode_akun FROM 1 FOR 1) IN ('4','5')
                 GROUP BY 1, 2, 3
                 """,
@@ -596,7 +609,7 @@ class LabaRugiBulananView(APIView):
             tahun = date.today().year
 
         rows = _rows(
-            """
+            f"""
             SELECT
               EXTRACT(MONTH FROM j.tanggal)::int AS bulan,
               substring(c.kode_akun FROM 1 FOR 1) AS gol,
@@ -606,7 +619,7 @@ class LabaRugiBulananView(APIView):
             JOIN tr_jurnal j ON j.id = d.jurnal_id
             JOIN ms_coa c ON c.kode_akun = d.kode_akun
             WHERE j.status = 'POSTED' AND NOT j.is_deleted
-              AND EXTRACT(YEAR FROM j.tanggal) = %s
+              AND EXTRACT(YEAR FROM j.tanggal) = %s AND {_BUKAN_PENUTUP}
               AND substring(c.kode_akun FROM 1 FOR 1) IN ('4','5')
             GROUP BY 1, 2
             ORDER BY 1
