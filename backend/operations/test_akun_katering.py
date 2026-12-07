@@ -2,11 +2,14 @@
 
 from datetime import date
 from importlib import import_module
+from types import SimpleNamespace
 import uuid
 
-from django.apps import apps
+from django.db import connection
+from django.db.migrations.loader import MigrationLoader
 from django.test import TestCase
 
+from accounting.models import MsCoa
 from operations.models import AlokasiPembayaranTagihan, MsPostingRule, PembayaranTagihan, Siswa, Tagihan, TagihanDetail
 from operations.services.coa_resolve import resolve_komponen_pendapatan, seed_system_posting_rules
 from operations.test_api import _coa
@@ -19,7 +22,10 @@ class AkunKateringTests(TestCase):
         _coa("417", "Pendapatan Lain-lain", "K")
 
     def migrasi(self):
-        import_module("operations.migrations.0024_akun_katering").pindahkan_katering(apps, None)
+        # Model versi migrasi, bukan model sekarang: kolomnya lebih sedikit.
+        lama = MigrationLoader(connection).project_state(("operations", "0024_akun_katering")).apps
+        modul = import_module("operations.migrations.0024_akun_katering")
+        modul.pindahkan_katering(lama, SimpleNamespace(connection=connection))
 
     def rule(self, komponen, akun):
         return MsPostingRule.objects.create(event_code="TAGIHAN", komponen=komponen, akun_debit_id="112", akun_kredit_id=akun)
@@ -52,9 +58,26 @@ class AkunKateringTests(TestCase):
         self.migrasi()
         for d in (belum, dibayar, masuk):
             d.refresh_from_db()
-        self.assertEqual([d.akun_pendapatan_id for d in (belum, dibayar, masuk)], ["417", "412", "412"])
+        self.assertEqual([d.akun_pendapatan_id for d in (belum, dibayar, masuk)], ["419", "412", "412"])
         self.assertEqual(list(MsPostingRule.objects.values_list("komponen", "akun_kredit_id")), [("UANG_MASUK", "412")])
-        self.assertEqual(resolve_komponen_pendapatan("KATERING"), "417")
+        self.assertEqual(resolve_komponen_pendapatan("KATERING"), "419")
+
+    def test_migrasi_membuat_419_seperti_417(self):
+        self.migrasi()
+        self.migrasi()
+        akun, lain = MsCoa.objects.get(kode_akun="419"), MsCoa.objects.get(kode_akun="417")
+        self.assertEqual((akun.nama_akun, akun.posisi_normal, akun.is_active), ("Pendapatan Katering", "K", True))
+        self.assertEqual(akun.sub_golongan_id, lain.sub_golongan_id)
+
+    def test_migrasi_tidak_mengubah_419_yang_sudah_ada(self):
+        _coa("419", "Dibuat Sekolah", "K")
+        self.migrasi()
+        self.assertEqual(MsCoa.objects.get(kode_akun="419").nama_akun, "Dibuat Sekolah")
+
+    def test_migrasi_melewati_basis_data_tanpa_coa(self):
+        MsCoa.objects.all().delete()
+        self.migrasi()
+        self.assertFalse(MsCoa.objects.exists())
 
     def test_migrasi_membiarkan_rule_pilihan_sekolah(self):
         self.rule("KATERING", "417")

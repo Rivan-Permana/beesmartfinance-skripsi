@@ -4,20 +4,20 @@ Merge ke `main` = deploy produksi (dump → migrasi → backend → Worker). Dok
 
 ## Isi rilis
 
-`origin/main` (`dbcfe48`, rilis Batch 13) `..codex/auto-deploy-fe-be`. Perubahan aplikasi ada di `cbcbb7c`; sisanya dokumen dan nama contoh. Schema API tetap. Dua migrasi: `accounting.0004_plafon_anggaran` dan `operations.0024_akun_katering`.
+`origin/main` (`dbcfe48`, rilis Batch 13) `..codex/auto-deploy-fe-be`. Perubahan aplikasi ada di `cbcbb7c` dan commit "Create catering income account 419 in the migration"; sisanya dokumen dan nama contoh. Schema API tetap. Dua migrasi: `accounting.0004_plafon_anggaran` dan `operations.0024_akun_katering`.
 
 | Perubahan | Yang terasa oleh pengguna |
 |---|---|
-| Katering ke 419, cadangan 417 | Tagihan katering baru tidak lagi masuk 412 Uang Masuk. Rincian lama yang belum dibayar ikut pindah; jurnal tidak diubah. |
+| Katering ke 419, cadangan 417 | Migrasi membuat akun 419 Pendapatan Katering bila belum ada (subgolongan sama dengan 417). Tagihan katering baru tidak lagi masuk 412 Uang Masuk. Rincian lama yang belum dibayar ikut pindah; jurnal tidak diubah. |
 | Laba rugi mengabaikan jurnal penutup | Laba rugi, Beranda, dan realisasi anggaran tetap sama setelah tutup buku. |
 | Batas beban = plafon tahunan | **Akun yang hanya punya anggaran bulanan tidak lagi ditolak saat melewati batas.** Plafon dihitung Juli–Juni. |
 | Grafik kas | Terisi dari akun kas sekolah. |
 
-Verifikasi lokal 7/12: backend 214 tes, frontend 169 tes, build, dan `makemigrations --check` lulus. Gladi migrasi di salinan UAT: maju dan mundur berhasil, isi jurnal identik (tabel jurnal dan rinciannya). UAT tidak punya rincian tagihan katering, jadi pemindahan rincian hanya dibuktikan oleh tes otomatis.
+Verifikasi lokal 8/12: backend 217 tes, frontend 169 tes dan build (7/12, tidak berubah sejak itu), dan `makemigrations --check` lulus. Gladi migrasi di salinan UAT: maju dan mundur berhasil, isi jurnal identik (tabel jurnal dan rinciannya), akun 419 terbentuk dan dipakai katering. UAT tidak punya rincian tagihan katering, jadi pemindahan rincian hanya dibuktikan oleh tes otomatis.
 
 ## 0. Sebelum rilis
 
-1. **Keuangan membuat akun 419 Pendapatan Katering** (Daftar Akun, subgolongan sama dengan 417, posisi normal kredit), lalu tidak membuat tagihan katering sampai rilis selesai. Bila 419 dibuat sesudah rilis, rincian yang terlanjur masuk 417 tidak pindah sendiri.
+1. Keuangan tahu bahwa rilis membuat akun 419 Pendapatan Katering, jadi tidak perlu membuatnya sendiri.
 2. Keuangan mengetahui perubahan batas beban di atas. Akun yang harus tetap dibatasi perlu plafon tahunan.
 3. Pilih waktu saat tidak ada yang mencatat transaksi.
 
@@ -69,7 +69,7 @@ docker compose --env-file .env.vps -f docker-compose.production.yml exec -T db \
 | Disk | ±9% pada 11/11 | Hampir penuh: tunda, deploy perlu ruang untuk dump dan image. |
 | Migrasi | `accounting 0003`, `accounts 0003`, `operations 0023` | Jangan merge. |
 | Jurnal, tagihan, siswa, COA | Catat sebagai pembanding bagian 3 (11/11: jurnal 18/11/3/4; 4/108/206) | Tidak menghalangi. |
-| Akun katering | 412, 417, 419 aktif; nama 419 memang Pendapatan Katering | 419 belum ada: kembali ke bagian 0. **419 ada dengan nama lain: jangan merge**, katering akan masuk akun yang salah. |
+| Akun katering | 412 dan 417 aktif; 419 belum ada, atau bernama Pendapatan Katering dan aktif | 417 tidak ada: jangan merge, 419 tidak akan dibuat. **419 ada dengan nama lain: jangan merge**, katering akan masuk akun yang salah. |
 | Rule katering | `TAGIHAN` → 412, atau tidak ada | **Rule ke akun lain (mis. 417): jangan merge.** Migrasi tidak menghapusnya, sehingga 419 tidak terpakai; migrasi perlu disesuaikan. |
 | Rincian katering per akun | Catat. Boleh kosong. | "Sudah" di 412 > 0: tidak menghalangi; Keuangan meninjau koreksi lewat jurnal. |
 | Anggaran | Catat. "Tanpa periode" = 0 | > 0: baris itu memakai tahun kalender, bukan Juli–Juni. Keuangan memeriksa. |
@@ -96,7 +96,9 @@ Ulangi blok bagian 1 **tanpa** bagian backup.
 |---|---|
 | SHA | SHA merge yang baru, keduanya |
 | Migrasi | `accounting 0004`, `accounts 0003`, `operations 0024` |
-| Jurnal, tagihan, siswa, COA | Sama dengan bagian 1 |
+| Jurnal, tagihan, siswa | Sama dengan bagian 1 |
+| COA | Bertambah 1 (tetap bila 419 sudah ada sebelum rilis) |
+| Akun katering | 412, 417, dan 419 Pendapatan Katering, semua aktif |
 | Rule katering | Tidak ada baris |
 | Rincian katering | Yang belum dibayar pindah dari 412 ke 419; yang sudah dibayar tetap |
 | Aturan plafon baru | `t` |
@@ -109,7 +111,8 @@ Smoke test (pengguna login; Claude hanya membaca):
 
 ## Rollback
 
-- **Kode:** `git revert cbcbb7c` di `main`, bukan merge commit, supaya pembersihan nama di `5aed504` tidak ikut batal.
+- **Kode:** di `main`, revert commit 419 (lihat Isi rilis) lalu `cbcbb7c`, bukan merge commit, supaya pembersihan nama di `5aed504` tidak ikut batal.
 - **Database tetap di versi baru.** Kode lama bisa berjalan di atasnya (nama kolom view sama). Skrip deploy tidak menghapus berkas lama di VPS, jadi migrasi yang dimundurkan akan terpasang lagi pada deploy berikutnya kecuali berkasnya juga dihapus dari `/opt/beesmartfinance`.
+- Akun 419 tetap ada setelah rollback; tidak mengganggu.
 - Setelah revert, katering baru kembali masuk 412. Keuangan menunda tagihan katering sampai diperbaiki.
 - **Memulihkan backup** hanya bila data rusak: semua transaksi setelah backup hilang. Perlu keputusan terpisah.
