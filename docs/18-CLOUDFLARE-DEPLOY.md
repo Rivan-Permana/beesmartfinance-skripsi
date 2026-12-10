@@ -4,7 +4,11 @@
 
 Frontend Vue/Vite dan gateway API sudah di-deploy langsung dari working directory lokal:
 
-https://beesmartfinance-skripsi.ansinar2003.workers.dev
+https://beesmartfinance.tech (juga `www.beesmartfinance.tech`)
+
+Sejak 10 Desember 2026 domain ini memakai nameserver Cloudflare dan terpasang
+sebagai custom domain Worker (`routes` di `frontend/wrangler.jsonc`). URL lama
+https://beesmartfinance-skripsi.our-own.workers.dev tetap aktif sebagai cadangan.
 
 Worker: `beesmartfinance-skripsi`. Backend Django, PostgreSQL, dan Caddy sudah
 berjalan di VPS Hostinger. Origin API: https://srv2054916.hstgr.cloud.

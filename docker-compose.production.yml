@@ -31,8 +31,8 @@ services:
       DJANGO_DEBUG: "false"
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env.vps}
       DJANGO_ALLOWED_HOSTS: ${API_HOST:?Set API_HOST in .env.vps}
-      DJANGO_CORS_ORIGINS: https://beesmartfinance-skripsi.ansinar2003.workers.dev
-      DJANGO_CSRF_TRUSTED_ORIGINS: https://${API_HOST},https://beesmartfinance-skripsi.ansinar2003.workers.dev
+      DJANGO_CORS_ORIGINS: https://beesmartfinance.tech,https://www.beesmartfinance.tech
+      DJANGO_CSRF_TRUSTED_ORIGINS: https://${API_HOST},https://beesmartfinance.tech,https://www.beesmartfinance.tech
       DJANGO_HTTPS: "true"
       DB_NAME: db_lebah_madu
       DB_USER: beesmartfinance
