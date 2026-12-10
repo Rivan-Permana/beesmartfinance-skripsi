@@ -9,6 +9,6 @@
 | 2026-12-07 | Checklist rilis Batch 14; gladi migrasi di salinan UAT (salinan sudah dihapus) | `psql`, `manage.py migrate` | Permintaan pengguna 7/12; pola Batch 13 | `docs/reviews/2026-12-07-release-checklist-batch-14.md`; maju-mundur berhasil, jurnal identik | Menunggu cek produksi dan keputusan rilis |
 | 2026-12-08 | Akun 419 Pendapatan Katering dibuat oleh migrasi `operations.0024` | Tes regresi, gladi di salinan UAT | Permintaan pengguna 8/12 | Backend 217 tes lulus; 419 terbentuk, jurnal identik | Di branch kerja, belum dirilis |
 | 2026-12-10 | Cek read-only produksi dan backup bernama sebelum Batch 14 | Web console hPanel (dijalankan pengguna) | Checklist Batch 14 bagian 1 | Semua sesuai; backup 53 `TABLE DATA` | Menunggu keputusan rilis |
-| 2026-12-10 | Rilis Batch 14 (PR #32, `93b6cfc`) termasuk domain beesmartfinance.tech; poller VPS diperbarui | `gh`, web console hPanel | Keputusan rilis pengguna 10/12 | Cek pasca-rilis sesuai; COA 207 | Menunggu smoke test |
+| 2026-12-10 | Rilis Batch 14 (PR #32, `93b6cfc`) termasuk domain beesmartfinance.tech; poller VPS diperbarui | `gh`, web console hPanel | Keputusan rilis pengguna 10/12 | Cek pasca-rilis sesuai; COA 207; smoke test Keuangan lulus | Selesai |
 
 ASSUMPTION (perlu konfirmasi): nama di sampul "Sekolah Lebah Madu"; logo lebah dari aplikasi dianggap logo resmi sekolah.

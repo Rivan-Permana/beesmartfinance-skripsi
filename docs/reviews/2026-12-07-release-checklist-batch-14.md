@@ -133,7 +133,9 @@ Smoke test (pengguna login; Claude hanya membaca):
 - Log: `accounting.0004` dan `operations.0024` OK. Satu `502` dari cek `/api/schema/` saat backend baru naik; cek diulang otomatis dan lulus (SHA backend tersimpan, frontend lanjut).
 - Backend dibuat ulang, db healthy. Dari luar: `/login` 200 (apex dan `www`), API tanpa token 401, schema backend 200.
 - Migrasi `accounting 0004`, `accounts 0003`, `operations 0024`. Jurnal 18 / 11 / 3 / 4, tagihan 4, siswa 108 (sama). COA 207 (+419 Pendapatan Katering, aktif). Rule katering tidak ada. Rincian katering yang belum dibayar pindah ke 419. Aturan plafon baru terpasang.
-- Smoke test login per peran: menunggu pengguna.
+- Smoke test 10/12, peran Keuangan di `beesmartfinance.tech` (pengguna login; Claude hanya membaca): Beranda memuat grafik arus kas per bulan dan totalnya sama dengan kartu kas; neraca saldo seimbang; laba rugi menampilkan 419 Pendapatan Katering dan labanya sama dengan Beranda; posisi keuangan: selisihnya sama dengan laba berjalan (laba tidak ditambahkan otomatis ke ekuitas, perilaku lama); realisasi anggaran memakai jumlah anggaran bulanan karena belum ada plafon. Tidak ada error di console. Peran lain tidak diuji: perubahan rilis ini hanya di laporan Keuangan/Kepsek dan akun pendapatan.
+- Catatan, bukan akibat rilis: saldo kas dan bank masih negatif karena saldo awal kas baru dicatat saat cut-over 31/12.
+- **Batch 14 ditutup.**
 
 ## Rollback
 
