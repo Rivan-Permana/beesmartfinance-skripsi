@@ -13,6 +13,8 @@ Merge ke `main` = deploy produksi (dump → migrasi → backend → Worker). Dok
 | Batas beban = plafon tahunan | **Akun yang hanya punya anggaran bulanan tidak lagi ditolak saat melewati batas.** Plafon dihitung Juli–Juni. |
 | Grafik kas | Terisi dari akun kas sekolah. |
 
+Ikut juga dua commit domain (`943f1d4`, `7edab7d`, keputusan pengguna 10/12): Worker dipasang di `beesmartfinance.tech` dan `www`, CORS/CSRF backend pindah ke domain itu, dan cek pasca-deploy poller memakai `https://beesmartfinance.tech/login`. Poller di VPS bukan bagian dari arsip deploy, jadi salinannya diperbarui manual sebelum merge; tanpa itu cek frontend gagal ke alamat workers.dev lama yang sudah mati dan Worker dibangun ulang setiap 5 menit.
+
 Verifikasi lokal 8/12: backend 217 tes, frontend 169 tes dan build (7/12, tidak berubah sejak itu), dan `makemigrations --check` lulus. Gladi migrasi di salinan UAT: maju dan mundur berhasil, isi jurnal identik (tabel jurnal dan rinciannya), akun 419 terbentuk dan dipakai katering. UAT tidak punya rincian tagihan katering, jadi pemindahan rincian hanya dibuktikan oleh tes otomatis.
 
 ## 0. Sebelum rilis
