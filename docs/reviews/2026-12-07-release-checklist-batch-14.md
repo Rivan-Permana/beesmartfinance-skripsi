@@ -127,6 +127,14 @@ Smoke test (pengguna login; Claude hanya membaca):
 2. Keuangan: laporan anggaran menampilkan plafon tanpa ditambah anggaran bulanan.
 3. TU: rincian katering pada tagihan berikutnya yang memang diperlukan memakai 419. Jangan membuat tagihan percobaan di produksi.
 
+### Hasil pasca-rilis — 10/12 (web console)
+
+- PR #32 di-merge; SHA backend dan frontend `93b6cfc` keduanya. Poller VPS (`~/.local/bin/beesmartfinance-poll`) diperbarui ke cek `https://beesmartfinance.tech/login` sebelum merge; isinya identik dengan `scripts/poll_deploy_vps.sh` di branch, salinan lama `.bak-20261210`.
+- Log: `accounting.0004` dan `operations.0024` OK. Satu `502` dari cek `/api/schema/` saat backend baru naik; cek diulang otomatis dan lulus (SHA backend tersimpan, frontend lanjut).
+- Backend dibuat ulang, db healthy. Dari luar: `/login` 200 (apex dan `www`), API tanpa token 401, schema backend 200.
+- Migrasi `accounting 0004`, `accounts 0003`, `operations 0024`. Jurnal 18 / 11 / 3 / 4, tagihan 4, siswa 108 (sama). COA 207 (+419 Pendapatan Katering, aktif). Rule katering tidak ada. Rincian katering yang belum dibayar pindah ke 419. Aturan plafon baru terpasang.
+- Smoke test login per peran: menunggu pengguna.
+
 ## Rollback
 
 - **Kode:** di `main`, revert commit 419 (lihat Isi rilis) lalu `cbcbb7c`, bukan merge commit, supaya pembersihan nama di `5aed504` tidak ikut batal.
