@@ -4,6 +4,10 @@
   "main": "./worker/index.js",
   "compatibility_date": "2026-10-12",
   "workers_dev": true,
+  "routes": [
+    { "pattern": "beesmartfinance.tech", "custom_domain": true },
+    { "pattern": "www.beesmartfinance.tech", "custom_domain": true }
+  ],
   "vars": {
     "BACKEND_ORIGIN": "https://srv2054916.hstgr.cloud"
   },

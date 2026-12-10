@@ -37,7 +37,8 @@ TAGIHAN_COMPONENT_ACCOUNTS: dict[str, list[str]] = {
     "UANG_MASUK": ["412"],
     "PENGEMBANGAN": ["413"],
     "KOMITE": ["414"],
-    "KATERING": ["412", "417"],
+    # 419 dibuat Keuangan di COA; sebelum ada, katering masuk Pendapatan Lain-lain.
+    "KATERING": ["419", "417"],
     "JEMPUTAN": ["417", "412"],
     "KEGIATAN": ["417"],
     "SERAGAM": ["417", "413"],
@@ -238,9 +239,10 @@ def seed_system_posting_rules() -> dict[str, str]:
         )
 
     if fallback_pendapatan:
+        # KATERING dan LSU tanpa rule: rule akan mengunci akun cadangan 417 walau 419/418 dibuat belakangan.
         tagihan_komponen = [
-            "SPP", "KATERING", "JEMPUTAN", "UANG_MASUK", "KEGIATAN",
-            "PENGEMBANGAN", "SERAGAM", "KOMITE", "PORTOFOLIO", "LSU", "LAIN",
+            "SPP", "JEMPUTAN", "UANG_MASUK", "KEGIATAN",
+            "PENGEMBANGAN", "SERAGAM", "KOMITE", "PORTOFOLIO", "LAIN",
         ]
         for komp in tagihan_komponen:
             kredit = _pick_active(TAGIHAN_COMPONENT_ACCOUNTS.get(komp, ["411"])) or fallback_pendapatan

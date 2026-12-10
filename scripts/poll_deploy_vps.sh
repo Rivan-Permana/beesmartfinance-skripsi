@@ -49,6 +49,6 @@ if [ "$(cat "$state_dir/frontend_sha" 2>/dev/null || true)" != "$sha" ]; then
         sh -c 'npm ci --no-audit --no-fund && npm run build && npx wrangler deploy --keep-vars'
     curl --fail --silent --show-error --retry 10 --retry-delay 3 \
         --retry-all-errors -o /dev/null \
-        https://beesmartfinance-skripsi.ansinar2003.workers.dev/login
+        https://beesmartfinance.tech/login
     printf '%s\n' "$sha" > "$state_dir/frontend_sha"
 fi
