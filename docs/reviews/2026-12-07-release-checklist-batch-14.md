@@ -78,9 +78,25 @@ docker compose --env-file .env.vps -f docker-compose.production.yml exec -T db \
 | Aturan plafon baru | `f` | `t`: migrasi sudah terpasang. Hentikan. |
 | Backup | Ukuran wajar (11/11: 289 KB), `TABLE DATA` = 53 | 0 atau gagal: jangan merge. |
 
-### Hasil
+### Hasil — 10/12 (web console)
 
-Belum dijalankan.
+| Baris | Hasil | Status |
+|---|---|---|
+| SHA | `dbcfe48` keduanya | Sesuai |
+| Container, disk, GitHub | backend, caddy, db Up 2 minggu (db healthy); disk 9%; `github 200` | Sesuai |
+| Migrasi | `accounting 0003`, `accounts 0003`, `operations 0023` | Sesuai |
+| Jurnal | 18 / 11 / 3 / 4 | Sama dengan 11/11 |
+| Tagihan / siswa / COA | 4 / 108 / 206 | Sama dengan 11/11 |
+| Akun katering | 412 dan 417 aktif, 419 belum ada | Sesuai; 419 dibuat migrasi |
+| Rule katering | `TAGIHAN` → 412 | Sesuai; dihapus migrasi |
+| Rincian katering | 412: belum dibayar 1, sudah 0 | Akan pindah ke 419; tidak ada yang perlu dikoreksi lewat jurnal |
+| Anggaran | plafon 0, tanpa periode 0, bulanan 2 | **Setelah rilis tidak ada anggaran yang menolak beban.** Keuangan perlu tahu |
+| Plafon beban | 0 / 0 / 0 | Sesuai |
+| Jurnal penutup | 0 | Laba rugi tidak berubah |
+| Aturan plafon baru | `f` | Sesuai |
+| Backup | `backups/db-20261210T035607Z-before-batch14.dump`, 289.016 byte, 53 `TABLE DATA` | Sesuai. Ukurannya sama persis dengan backup 11/11, sejalan dengan hitungan yang juga tidak berubah |
+
+Tidak ada yang menghalangi merge.
 
 ## 2. Rilis (hanya setelah keputusan rilis pengguna)
 
